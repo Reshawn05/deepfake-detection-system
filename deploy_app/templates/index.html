@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Image Authenticity Pro</title>
+
+  <!-- Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --bg:#0b0d0f;              /* page background */
+      --panel:#0f1113;           /* main container */
+      --muted:#a6adb3;           /* secondary text */
+      --accent:#2b8cff;          /* branding blue */
+      --accent-strong:#1f6fe6;
+      --glass: rgba(255,255,255,0.03);
+      --radius: 10px;           /* border radius requirement */
+      --shadow: 0 6px 20px rgba(2,6,23,0.6);
+      --success: #29c36a;       /* green for Real */
+      --danger: #ff6b4a;        /* red/orange for Fake */
+      --max-width: 920px;
+    }
+
+    /* Reset + base */
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      background:linear-gradient(180deg,var(--bg) 0%, #070708 100%);
+      color: #e9eef3;
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:40px;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+
+    /* Page wrapper - fully centered */
+    .app {
+      width:100%;
+      max-width:var(--max-width);
+      display:flex;
+      flex-direction:column;
+      gap:28px;
+      align-items:center;
+      text-align:center;
+    }
+
+    header h1{
+      margin:0;
+      font-weight:700;
+      letter-spacing:0.2px;
+      font-size:1.6rem;
+      color: #f4f8fb;
+    }
+
+    /* Main detector card */
+    .detector {
+      width:100%;
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:var(--radius);
+      padding:28px;
+      box-shadow:var(--shadow);
+      display:grid;
+      grid-template-columns: 1fr 360px;
+      gap:22px;
+      align-items:center;
+    }
+
+    /* Responsive stack */
+    @media (max-width:900px){
+      .detector{ grid-template-columns: 1fr; padding:20px; }
+      .side-preview { order: 2; width:100%; }
+    }
+
+    /* Left column: upload & controls */
+    .control {
+      display:flex;
+      flex-direction:column;
+      gap:16px;
+      align-items:center;
+      justify-content:center;
+    }
+
+    /* Drag & drop area */
+    .dropzone {
+      width:100%;
+      min-height:260px;
+      border-radius:12px;
+      border: 2px dashed rgba(255,255,255,0.06);
+      background: linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01));
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+      align-items:center;
+      justify-content:center;
+      padding:24px;
+      transition: border-color .18s ease, transform .12s ease, box-shadow .12s ease;
+      cursor:pointer;
+      color:var(--muted);
+      box-shadow: 0 4px 18px rgba(2,6,23,0.45);
+    }
+    .dropzone:focus { outline: none; box-shadow: 0 8px 30px rgba(43,140,255,0.10); }
+    .dropzone.dragover{
+      border-color: rgba(43,140,255,0.9);
+      transform: translateY(-3px);
+      box-shadow: 0 14px 32px rgba(43,140,255,0.06);
+    }
+    .dropzone small { display:block; color:var(--muted); }
+
+    .dropzone .hint {
+      font-size:1.02rem;
+      font-weight:600;
+      color:#eaf4ff;
+    }
+
+    /* File info row */
+    .file-info{
+      width:100%;
+      display:flex;
+      gap:12px;
+      align-items:center;
+      justify-content:space-between;
+      padding:8px 12px;
+      background:var(--glass);
+      border-radius:8px;
+      color:var(--muted);
+      font-size:0.95rem;
+    }
+
+    /* Preview side */
+    .side-preview{
+      width:100%;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      align-items:center;
+      justify-content:flex-start;
+    }
+    .preview-box{
+      width:100%;
+      max-width:320px;
+      height:220px;
+      background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02));
+      border-radius:12px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      overflow:hidden;
+      box-shadow: 0 8px 24px rgba(2,6,23,0.55);
+      border:1px solid rgba(255,255,255,0.03);
+    }
+    .preview-box img{
+      max-width:100%;
+      max-height:100%;
+      object-fit:contain;
+      display:block;
+    }
+    .preview-empty{
+      color:var(--muted);
+      font-size:0.95rem;
+      padding:18px;
+    }
+
+    /* Analyze button */
+    .controls-row{
+      width:100%;
+      display:flex;
+      gap:12px;
+      align-items:center;
+      justify-content:center;
+      margin-top:4px;
+      flex-wrap:wrap;
+    }
+
+    button.primary {
+      background: linear-gradient(180deg,var(--accent),var(--accent-strong));
+      color:#fff;
+      border: none;
+      padding:14px 22px;
+      font-weight:700;
+      font-size:1rem;
+      letter-spacing:0.2px;
+      border-radius:10px;
+      box-shadow: 0 8px 30px rgba(43,140,255,0.18);
+      cursor:pointer;
+      transition: transform .12s ease, box-shadow .12s ease, opacity .12s ease;
+      display:inline-flex;
+      gap:10px;
+      align-items:center;
+      justify-content:center;
+    }
+    button.primary:focus{ outline: 3px solid rgba(43,140,255,0.14); }
+    button.primary:hover{ transform: translateY(-3px); box-shadow: 0 18px 46px rgba(43,140,255,0.22); }
+
+    button.primary[disabled]{
+      opacity:0.45;
+      cursor:not-allowed;
+      transform:none;
+      box-shadow:none;
+    }
+
+    /* Secondary small upload button inside controls */
+    .btn-ghost {
+      background:transparent;
+      color:var(--muted);
+      border:1px solid rgba(255,255,255,0.04);
+      padding:10px 14px;
+      border-radius:8px;
+      font-weight:600;
+      cursor:pointer;
+      transition: background .12s ease, color .12s ease;
+    }
+    .btn-ghost:hover { background: rgba(255,255,255,0.02); color:#fff; }
+
+    /* Result area (appears below analyze button) */
+    .result-area{
+      width:100%;
+      margin-top:12px;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      align-items:center;
+      justify-content:center;
+    }
+
+    .result-badge{
+      padding:18px 26px;
+      border-radius:12px;
+      font-weight:800;
+      font-size:1.18rem;
+      letter-spacing:0.6px;
+      display:inline-flex;
+      gap:12px;
+      align-items:center;
+      justify-content:center;
+      min-width:320px;
+      box-shadow: 0 8px 28px rgba(2,6,23,0.6);
+      border:1px solid rgba(255,255,255,0.03);
+    }
+
+    /* Real / Fake classes */
+    .result--real{
+      background: linear-gradient(90deg, rgba(41,195,106,0.12), rgba(41,195,106,0.06));
+      color: var(--success);
+      border: 1px solid rgba(41,195,106,0.12);
+      text-shadow: 0 1px 0 rgba(0,0,0,0.4);
+    }
+    .result--fake{
+      background: linear-gradient(90deg, rgba(255,107,74,0.10), rgba(255,107,74,0.04));
+      color: var(--danger);
+      border: 1px solid rgba(255,107,74,0.12);
+      text-shadow: 0 1px 0 rgba(0,0,0,0.45);
+    }
+
+    .confidence{
+      color:var(--muted);
+      font-weight:600;
+      font-size:0.95rem;
+    }
+
+    /* Small helpers */
+    .muted {
+      color:var(--muted);
+      font-size:0.915rem;
+    }
+
+    footer {
+      margin-top:6px;
+      color:var(--muted);
+      font-size:0.92rem;
+    }
+
+    /* Nice micro-details */
+    .chip {
+      font-size:0.82rem;
+      padding:6px 10px;
+      border-radius:999px;
+      background: rgba(255,255,255,0.02);
+      color:var(--muted);
+      border:1px solid rgba(255,255,255,0.02);
+      display:inline-flex;
+      gap:8px;
+      align-items:center;
+    }
+
+    /* visually-hidden input for file selection */
+    input[type="file"]{
+      display:none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="Image Authenticity Pro">
+    <header>
+      <h1>Image Authenticity Pro</h1>
+      <div class="muted" style="margin-top:6px">Upload an image to check whether it is authentic or AI-generated</div>
+    </header>
+
+    <main class="detector" role="main" aria-live="polite">
+      <!-- Left: Controls -->
+      <div class="control" style="min-width:0">
+        <!-- Drag & Drop area -->
+        <div id="dropzone" class="dropzone" tabindex="0" aria-label="Drag and drop area. Click to upload an image.">
+          <div class="hint">Drag & Drop Image Here or Click to Upload</div>
+          <small class="muted">PNG, JPG, WEBP — up to 20MB</small>
+          <div style="height:8px"></div>
+          <div class="chip" id="file-chip" style="display:none;">
+            <span id="file-name">image.jpg</span>
+          </div>
+          <!-- hidden file input -->
+          <input id="file-input" type="file" accept="image/*" aria-hidden="false" />
+        </div>
+
+        <!-- file info -->
+        <div id="file-info" class="file-info" style="display:none;">
+          <div style="display:flex; gap:12px; align-items:center;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 2l6 6v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h6z" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path>
+              <path d="M14 2v6h6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div style="text-align:left">
+              <div id="file-info-name" style="font-weight:700"></div>
+              <div class="muted" id="file-info-size" style="margin-top:2px; font-weight:600"></div>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button id="change-btn" class="btn-ghost" type="button">Choose another</button>
+            <button id="remove-btn" class="btn-ghost" type="button">Remove</button>
+          </div>
+        </div>
+
+        <!-- controls -->
+        <div class="controls-row" style="margin-top:6px">
+          <button id="analyze-btn" class="primary" disabled aria-disabled="true" title="Upload an image to enable">
+            <!-- icon -->
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 3v7" stroke="rgba(255,255,255,0.95)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+              <path d="M21 12a9 9 0 1 1-9-9" stroke="rgba(255,255,255,0.95)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+            Analyze Image
+          </button>
+          <label for="file-input" class="btn-ghost" style="cursor:pointer;">Upload</label>
+        </div>
+
+        <!-- Result area (hidden until result) -->
+        <div id="result-area" class="result-area" style="display:none;">
+          <div id="result-badge" class="result-badge" role="status" aria-live="polite"> <!-- class toggled by JS -->
+            <span id="result-text">AUTHENTIC (Real)</span>
+          </div>
+          <div class="confidence" id="confidence-text">Confidence Score: 98.5%</div>
+          <div class="muted" id="explain-text" style="max-width:650px; text-align:center; padding:0 8px;">
+            Model verdict and confidence shown above. For professional use, combine this signal with contextual metadata and provenance checks.
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Preview -->
+      <aside class="side-preview" aria-hidden="false">
+        <div class="preview-box" id="preview-box" role="img" aria-label="Uploaded image preview">
+          <div class="preview-empty">No image selected</div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:8px; align-items:center;">
+          <div class="muted">Tip: Better results on high-resolution images</div>
+          <div class="muted" style="font-size:0.88rem">This tool provides an automated signal — always verify if decisions are important.</div>
+        </div>
+      </aside>
+    </main>
+
+    <footer>
+      Powered by Reshawn & Ashlan
+    </footer>
+  </div>
+
+  <script>
+    /* Minimal JS: drag/drop, preview, enable analyze button, simulate analyze call placeholder */
+    (function(){
+      const dropzone = document.getElementById('dropzone');
+      const fileInput = document.getElementById('file-input');
+      const analyzeBtn = document.getElementById('analyze-btn');
+      const previewBox = document.getElementById('preview-box');
+      const fileChip = document.getElementById('file-chip');
+      const fileNameSpan = document.getElementById('file-name');
+      const fileInfo = document.getElementById('file-info');
+      const fileInfoName = document.getElementById('file-info-name');
+      const fileInfoSize = document.getElementById('file-info-size');
+      const changeBtn = document.getElementById('change-btn');
+      const removeBtn = document.getElementById('remove-btn');
+      const resultArea = document.getElementById('result-area');
+      const resultBadge = document.getElementById('result-badge');
+      const resultText = document.getElementById('result-text');
+      const confidenceText = document.getElementById('confidence-text');
+
+      let currentFile = null;
+
+      function bytesToSize(bytes) {
+        const sizes = ['Bytes','KB','MB','GB','TB'];
+        if (bytes === 0) return '0 Bytes';
+        const i = parseInt(Math.floor(Math.log(bytes) / Math.log(1024)), 10);
+        return `${(bytes / Math.pow(1024, i)).toFixed(i ? 1 : 0)} ${sizes[i]}`;
+      }
+
+      function clearPreview(){
+        previewBox.innerHTML = '<div class="preview-empty">No image selected</div>';
+        fileChip.style.display = 'none';
+        fileInfo.style.display = 'none';
+        currentFile = null;
+        analyzeBtn.disabled = true;
+        analyzeBtn.setAttribute('aria-disabled', 'true');
+        // hide result
+        resultArea.style.display = 'none';
+        resultBadge.className = 'result-badge';
+      }
+
+      function showFilePreview(file){
+        const img = document.createElement('img');
+        img.alt = file.name;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          img.src = e.target.result;
+          previewBox.innerHTML = '';
+          previewBox.appendChild(img);
+        };
+        reader.readAsDataURL(file);
+
+        fileChip.style.display = 'inline-flex';
+        fileNameSpan.textContent = file.name;
+        fileInfo.style.display = 'flex';
+        fileInfoName.textContent = file.name;
+        fileInfoSize.textContent = bytesToSize(file.size);
+      }
+
+      function setResult(real, confidence){
+        resultArea.style.display = 'flex';
+        confidenceText.textContent = `Confidence Score: ${(confidence*100).toFixed(1)}%`;
+        if (real){
+          resultBadge.classList.remove('result--fake');
+          resultBadge.classList.add('result--real');
+          resultText.textContent = 'AUTHENTIC (Real)';
+          resultBadge.setAttribute('aria-label','Authentic (Real)');
+        } else {
+          resultBadge.classList.remove('result--real');
+          resultBadge.classList.add('result--fake');
+          resultText.textContent = 'GENERATED (Fake)';
+          resultBadge.setAttribute('aria-label','Generated (Fake)');
+        }
+      }
+
+      // file selection
+      dropzone.addEventListener('click', ()=> fileInput.click());
+      changeBtn.addEventListener('click', ()=> fileInput.click());
+      removeBtn.addEventListener('click', clearPreview);
+
+      // keyboard - allow Enter/Space to open file dialog
+      dropzone.addEventListener('keydown', (e)=>{
+        if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+      });
+
+      fileInput.addEventListener('change', (e)=>{
+        const f = e.target.files && e.target.files[0];
+        if(!f) return;
+        if(!f.type.startsWith('image/')){
+          alert('Please select an image file.');
+          fileInput.value = '';
+          return;
+        }
+        currentFile = f;
+        showFilePreview(f);
+        analyzeBtn.disabled = false;
+        analyzeBtn.setAttribute('aria-disabled', 'false');
+      });
+
+      // drag/drop
+      dropzone.addEventListener('dragover', (e)=>{
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+      });
+      dropzone.addEventListener('dragleave', (e)=>{
+        dropzone.classList.remove('dragover');
+      });
+      dropzone.addEventListener('drop', (e)=>{
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+        const f = e.dataTransfer.files && e.dataTransfer.files[0];
+        if(!f) return;
+        if(!f.type.startsWith('image/')){
+          alert('Please drop an image file.');
+          return;
+        }
+        fileInput.files = e.dataTransfer.files;
+        currentFile = f;
+        showFilePreview(f);
+        analyzeBtn.disabled = false;
+        analyzeBtn.setAttribute('aria-disabled', 'false');
+      });
+
+      // Analyze button click - placeholder for real API integration
+      analyzeBtn.addEventListener('click', async ()=>{
+        if(!currentFile) return;
+        analyzeBtn.disabled = true;
+        analyzeBtn.setAttribute('aria-disabled', 'true');
+        analyzeBtn.textContent = 'Analyzing...';
+
+        // Prepare form-data for real API integration:
+        // const fd = new FormData();
+        // fd.append('image', currentFile);
+        // const resp = await fetch('/api/analyze', { method:'POST', body:fd });
+        // const json = await resp.json();
+        // setResult(json.real, json.confidence);
+
+        // --- Simulated result for demo purposes: ---
+        await new Promise(r => setTimeout(r, 950)); // brief simulated latency
+
+        // Very simple heuristic simulation: images whose filename contains "ai" -> fake (only for demo)
+        const nameLower = currentFile.name.toLowerCase();
+        let simulatedConfidence = 0.92;
+        let isReal = true;
+        if (nameLower.includes('ai') || nameLower.includes('generated') || nameLower.includes('fake')) {
+          isReal = false;
+          simulatedConfidence = 0.88;
+        } else {
+          // otherwise random-ish confidence for variety
+          simulatedConfidence = 0.85 + (Math.random() * 0.12);
+          isReal = simulatedConfidence > 0.9 ? true : (simulatedConfidence < 0.87 ? false : true);
+        }
+
+        setResult(isReal, simulatedConfidence);
+        analyzeBtn.textContent = 'Analyze Image';
+        analyzeBtn.disabled = false;
+        analyzeBtn.setAttribute('aria-disabled', 'false');
+      });
+
+      // init
+      clearPreview();
+    })();
+  </script>
+</body>
+</html>
